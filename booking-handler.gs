@@ -36,13 +36,9 @@
  * - If you change your Google Calendar settings, re-deploy the script
  *
  * CANCELLATIONS:
- * - New bookings (regular or consultation) send ONLY "new booking was made" confirmation emails to the client AND to the business.
- * - Clients get a "Atcelt šo rezervāciju" button/link in their confirmation email.
- * - Clicking the link prompts a 2-step confirmation page to prevent automated email security scanners/bots from cancelling bookings on delivery.
- * - If the owner manually deletes an event from Google Calendar *while it is still upcoming or in progress*, the 15-min detector (checkForCancelledBookings) detects the early removal and sends proper cancellation notices.
- * - Bookings that simply reach their natural end time are pruned silently by the detector. NO spurious "canceled by me" emails are sent on completion.
- * - Run setupCancellationDetector() once after deploy to install the trigger.
- *   (After pasting/saving/reloading the editor page, it will appear in the function dropdown.)
+ * - Bookings do NOT include any email cancellation links/buttons.
+ * - Cancellations and rescheduling are handled exclusively via WhatsApp (+371 2568 9885) or phone call.
+ * - Automatic Calendar deletion / cancellation emails are disabled.
  *
  * Created for autoglancis.lv - Mobile car detailing (Ventspils)
  *
@@ -55,41 +51,22 @@
 // =====================================================
 
 /**
- * If you don't see functions in the dropdown after pasting:
- * 1. Click the Save button (floppy disk icon) at the top of the editor.
- * 2. Reload this page (F5 / Ctrl+R).
- * Then the function "setupCancellationDetector" will appear in the dropdown next to the Run button.
+ * Removes any legacy cancellation detector triggers if they were previously installed.
  */
-function RUN_ME_AFTER_PASTE_save_and_refresh_editor_then_select_setupCancellationDetector() {
-  console.log('=== AutoGlancis Cancellation Setup ===');
-  console.log('Step 1: Click the SAVE icon (floppy disk) at the very top of this editor.');
-  console.log('Step 2: Reload the browser tab (press F5 or Ctrl+R).');
-  console.log('Step 3: In the "Select function" dropdown (right next to the blue Run button), choose "setupCancellationDetector".');
-  console.log('Step 4: Click the Run button. This installs the every-15-minute job that emails clients when you delete events from Google Calendar.');
-  console.log('Step 5: (Optional test) Select "checkForCancelledBookings" and Run it manually.');
-  console.log('Step 6: Redeploy your Web App after any changes.');
-  console.log('The big setup function is also defined below for reference.');
-}
-
-/**
- * Main function to install the periodic cancellation detector trigger.
- * After save + reload, select this in the dropdown and Run it once.
- */
-function setupCancellationDetector() {
-  // Remove old triggers for this function
+function removeCancellationDetectorTriggers() {
   ScriptApp.getProjectTriggers().forEach(function(trigger) {
     if (trigger.getHandlerFunction() === 'checkForCancelledBookings') {
       ScriptApp.deleteTrigger(trigger);
     }
   });
+  try {
+    PropertiesService.getScriptProperties().deleteProperty('KNOWN_BOOKINGS');
+  } catch (e) {}
+  console.log('All legacy cancellation detector triggers removed.');
+}
 
-  ScriptApp.newTrigger('checkForCancelledBookings')
-    .timeBased()
-    .everyMinutes(15)
-    .create();
-
-  console.log('Cancellation detector trigger installed (every 15 min).');
-  console.log('You can also run checkForCancelledBookings() manually anytime from the dropdown to test immediately.');
+function setupCancellationDetector() {
+  removeCancellationDetectorTriggers();
 }
 
 const CONFIG = {
@@ -350,25 +327,6 @@ function doPost(e) {
 
         var eventId = createdEvent ? createdEvent.getId() : '';
 
-        // Track for deletion detection
-        if (eventId) {
-          var known = getKnownBookings();
-          known[eventId] = {
-            eventId: eventId,
-            email: bookingParams.email,
-            name: bookingParams.name,
-            phone: bookingParams.phone,
-            serviceName: bookingParams.serviceName || 'Pakalpojums',
-            date: bookingParams.date,
-            time: bookingParams.time,
-            location: bookingParams.location,
-            notes: bookingParams.notes || '',
-            endTs: endTime ? endTime.getTime() : null
-          };
-          known = pruneOldBookings(known);
-          saveKnownBookings(known);
-        }
-
         CacheService.getScriptCache().remove('busy_times_cache');
 
         var emailData = {
@@ -544,25 +502,6 @@ function doPost(e) {
 
       var eventId = createdEvent ? createdEvent.getId() : '';
 
-      // Track for deletion detection (owner cancels by deleting in Calendar)
-      if (eventId) {
-        var known = getKnownBookings();
-        known[eventId] = {
-          eventId: eventId,
-          email: params.email,
-          name: params.name,
-          phone: params.phone,
-          serviceName: params.serviceName,
-          date: params.date,
-          time: params.time,
-          location: params.location,
-          notes: params.notes || '',
-          endTs: endTime ? endTime.getTime() : null
-        };
-        known = pruneOldBookings(known);
-        saveKnownBookings(known);
-      }
-
       CacheService.getScriptCache().remove("busy_times_cache");
 
       var emailData = {
@@ -633,24 +572,6 @@ function doPost(e) {
         });
         eventId = createdEvent ? createdEvent.getId() : '';
 
-        if (eventId) {
-          var known = getKnownBookings();
-          known[eventId] = {
-            eventId: eventId,
-            email: email,
-            name: name,
-            phone: phone,
-            serviceName: 'Konsultācija: ' + serviceName,
-            date: params.date,
-            time: params.time,
-            location: location,
-            notes: notes || '',
-            endTs: endTime ? endTime.getTime() : null
-          };
-          known = pruneOldBookings(known);
-          saveKnownBookings(known);
-        }
-
         CacheService.getScriptCache().remove('busy_times_cache');
       }
 
@@ -685,19 +606,13 @@ function doPost(e) {
             dateStr = startTime.toLocaleDateString('lv-LV', { day: 'numeric', month: 'long', year: 'numeric' });
           }
 
-          var cancelLinkHtml = '';
-          var baseUrl = ScriptApp.getService().getUrl();
-          if (baseUrl && email && eventId) {
-            var cancelUrl = baseUrl + '?action=cancelBooking&eventId=' + encodeURIComponent(eventId);
-            cancelLinkHtml = '\n\nAtcelt rezervāciju (vismaz 12h iepriekš): ' + cancelUrl;
-          }
-
           var clientBody = 'Labdien, ' + name + '!\n\n' +
             (hasSlot
               ? ('Jūsu bezmaksas konsultācija par mājaslapu izstrādi uzņēmumiem ir rezervēta!\n\n' +
                  'Kad: ' + (dayName ? dayName + ', ' : '') + dateStr + ' plkst. ' + params.time + ' (Europe/Riga)\n' +
                  'Kur: ' + location + '\n\n' +
-                 'Paldies par rezervāciju. Lūdzu esiet pieejams norādītajā laikā. Ja nepieciešams mainīt vai atcelt, izmantojiet saiti zemāk.')
+                 'Paldies par rezervāciju. Lūdzu esiet pieejams norādītajā laikā.\n' +
+                 'Ja nepieciešams mainīt vai atcelt rezervāciju, lūdzu sazinieties ar mums caur WhatsApp (https://wa.me/37125689885) vai zvanot uz +371 2568 9885.')
               : ('Paldies par Jūsu pieprasījumu konsultācijai par mājaslapu izstrādi.\n' +
                  'Mēs sazināsimies ar Jums tuvākajā laikā.\n')) +
             '\nJūsu dati:\n' +
@@ -706,8 +621,7 @@ function doPost(e) {
             'Tālrunis: ' + phone + '\n' +
             'Atrašanās vieta: ' + location + '\n' +
             'Piezīmes: ' + (notes || '-') + '\n\n' +
-            'Ar cieņu,\nAutoGlancis komanda' +
-            cancelLinkHtml;
+            'Ar cieņu,\nAutoGlancis komanda';
 
           MailApp.sendEmail({
             to: email,
@@ -782,149 +696,38 @@ function doGet(e) {
     return jsonResponse({ success: true, busy: busy });
   }
 
-  // Client clicks "Cancel" link from confirmation email
+  // Email-based cancellation is permanently disabled to prevent automatic link-scanner cancellations.
   if (e.parameter.action === 'cancelBooking') {
-    const eventId = e.parameter.eventId;
-    if (!eventId) {
-      const errHtml = '<html><head><meta name="viewport" content="width=device-width, initial-scale=1"><style>body{margin:0;font-family:system-ui,sans-serif;background:#0a0a0a;color:#e5e7eb;display:flex;align-items:center;justify-content:center;min-height:100vh;text-align:center}</style></head><body><div>Kļūda: Trūkst rezervācijas ID.</div></body></html>';
-      return HtmlService.createHtmlOutput(errHtml);
-    }
-
-    try {
-      const event = CONFIG.CALENDAR.getEventById(eventId);
-      if (!event) {
-        const notFound = '<html><head><meta name="viewport" content="width=device-width, initial-scale=1"><style>body{margin:0;font-family:system-ui,sans-serif;background:#0a0a0a;color:#e5e7eb;display:flex;align-items:center;justify-content:center;min-height:100vh;text-align:center}</style></head><body><div>Rezervācija nav atrasta.<br>Iespējams, tā jau ir atcelta vai pagājusi.</div></body></html>';
-        return HtmlService.createHtmlOutput(notFound);
-      }
-
-      const startTime = event.getStartTime();
-      const now = new Date();
-      const hoursUntil = (startTime.getTime() - now.getTime()) / (1000 * 60 * 60);
-
-      if (hoursUntil < 12) {
-        const tooLate = '<html><head><meta name="viewport" content="width=device-width, initial-scale=1"><style>body{margin:0;font-family:system-ui,sans-serif;background:#0a0a0a;color:#e5e7eb;display:flex;align-items:center;justify-content:center;min-height:100vh;text-align:center}</style></head><body><div>Atcelšana vairs nav iespējama.<br>Atcelšana iespējama tikai vismaz 12 stundas iepriekš.</div></body></html>';
-        return HtmlService.createHtmlOutput(tooLate);
-      }
-
-      // === 2-STEP CONFIRMATION (CRITICAL BOT PROTECTION) ===
-      // Email security scanners / anti-virus bots automatically crawl links in incoming emails via GET.
-      // If confirmed !== 'true', we show a confirmation screen so bots do NOT trigger immediate deletion!
-      if (e.parameter.confirmed !== 'true') {
-        const serviceName = event.getTitle();
-        const dateStr = startTime.toLocaleDateString('lv-LV', { day: 'numeric', month: 'long', year: 'numeric' });
-        const timeStr = startTime.toLocaleTimeString('lv-LV', { hour: '2-digit', minute: '2-digit' });
-        const baseUrl = ScriptApp.getService().getUrl();
-        const confirmUrl = baseUrl + '?action=cancelBooking&eventId=' + encodeURIComponent(eventId) + '&confirmed=true';
-
-        const confirmHtml = `
-          <html>
-            <head>
-              <meta name="viewport" content="width=device-width, initial-scale=1">
-              <title>Atcelt rezervāciju • AutoGlancis</title>
-              <style>
-                body { margin:0; font-family: system-ui, -apple-system, sans-serif; background:#0a0a0a; color:#e5e7eb; display:flex; align-items:center; justify-content:center; min-height:100vh; padding:20px; box-sizing:border-box; }
-                .card { background:#18181b; border:1px solid #27272a; border-radius:16px; padding:32px 24px; max-width:440px; width:100%; text-align:center; box-shadow:0 8px 30px rgba(0,0,0,0.5); }
-                .title { font-size:20px; font-weight:600; margin-bottom:12px; color:#ffffff; }
-                .box { background:#111111; border:1px solid #27272a; border-radius:12px; padding:16px; margin:20px 0; text-align:left; font-size:14px; line-height:1.6; }
-                .btn { display:inline-block; background:#dc2626; color:white; padding:12px 24px; border-radius:10px; text-decoration:none; font-size:15px; font-weight:600; transition:opacity 0.2s; width:100%; box-sizing:border-box; text-align:center; }
-                .btn:hover { opacity:0.9; }
-                .back { display:block; margin-top:16px; color:#9ca3af; text-decoration:none; font-size:13px; }
-                .back:hover { color:#ffffff; }
-              </style>
-            </head>
-            <body>
-              <div class="card">
-                <div class="title">Vai tiešām vēlaties atcelt rezervāciju?</div>
-                <div class="box">
-                  <div style="color:#9ca3af; font-size:12px; font-weight:500;">PAKALPOJUMS</div>
-                  <div style="font-weight:600; margin-bottom:10px; color:#ffffff;">${serviceName}</div>
-                  <div style="color:#9ca3af; font-size:12px; font-weight:500;">LAIKS</div>
-                  <div style="font-weight:600; color:#ffffff;">${dateStr} plkst. ${timeStr}</div>
-                </div>
-                <a href="${confirmUrl}" class="btn">✕ Jā, atcelt šo rezervāciju</a>
-                <a href="https://autoglancis.lv" class="back">← Nē, saglabāt rezervāciju</a>
-              </div>
-            </body>
-          </html>
-        `;
-        return HtmlService.createHtmlOutput(confirmHtml);
-      }
-
-      // User confirmed via secondary click - proceed with actual deletion
-      // Get info before delete (for email + known list)
-      const desc = event.getDescription() || '';
-      let booking = { serviceName: event.getTitle(), date: '', time: '', email: '', name: '', phone: '', location: event.getLocation() || '' };
-
-      // Try to get from known first (best data)
-      const known = getKnownBookings();
-      if (known[eventId]) {
-        booking = Object.assign(booking, known[eventId]);
-      } else {
-        // Fallback: parse description
-        const lines = desc.split('\n');
-        lines.forEach(l => {
-          if (l.toLowerCase().indexOf('klients:') === 0) booking.name = l.split(':')[1] ? l.split(':')[1].trim() : '';
-          if (l.toLowerCase().indexOf('tālrunis:') === 0) booking.phone = l.split(':')[1] ? l.split(':')[1].trim() : '';
-          if (l.toLowerCase().indexOf('e-pasts:') === 0) booking.email = l.split(':')[1] ? l.split(':')[1].trim() : '';
-        });
-      }
-
-      // Delete the event
-      event.deleteEvent();
-
-      // Remove from tracking
-      if (known[eventId]) {
-        delete known[eventId];
-        saveKnownBookings(known);
-      }
-      CacheService.getScriptCache().remove('busy_times_cache');
-
-      // Notify
-      if (booking.email) {
-        try { sendCancellationEmail(booking, 'client_cancelled'); } catch (e) {}
-      }
-      try {
-        MailApp.sendEmail({
-          to: CONFIG.BUSINESS_EMAIL,
-          subject: `[Klienta atcelšana] ${booking.serviceName || ''}`,
-          body: `Klients atcēla rezervāciju via saiti.\n\n${booking.name} (${booking.email})\n${booking.date || ''} ${booking.time || ''}\nEventId: ${eventId}`
-        });
-      } catch (e) {}
-
-      const successHtml = `
-        <html>
-          <head>
-            <meta name="viewport" content="width=device-width, initial-scale=1">
-            <title>Rezervācija atcelta • AutoGlancis</title>
-            <style>
-              body { margin:0; font-family: system-ui, -apple-system, sans-serif; background:#0a0a0a; color:#e5e7eb; display:flex; align-items:center; justify-content:center; min-height:100vh; padding:20px; box-sizing:border-box; text-align:center; }
-              .card { background:#18181b; border:1px solid #27272a; border-radius:16px; padding:36px 24px; max-width:440px; width:100%; box-shadow:0 8px 30px rgba(0,0,0,0.5); }
-              .icon { font-size:42px; margin-bottom:12px; color:#34d399; }
-              .title { font-size:20px; font-weight:600; margin-bottom:8px; color:#ffffff; }
-              .desc { color:#9ca3af; font-size:14px; margin-bottom:20px; line-height:1.5; }
-              .btn { display:inline-block; background:#0284c7; color:white; padding:10px 20px; border-radius:8px; text-decoration:none; font-size:14px; font-weight:500; }
-            </style>
-          </head>
-          <body>
-            <div class="card">
-              <div class="icon">✓</div>
-              <div class="title">Jūsu rezervācija ir atcelta</div>
-              <div class="desc">Rezervācija ir veiksmīgi dzēsta no kalendāra. Paldies, ka paziņojāt!</div>
-              <a href="https://autoglancis.lv" class="btn">Atgriezties uz autoglancis.lv</a>
-            </div>
-          </body>
-        </html>`;
-      return HtmlService.createHtmlOutput(successHtml);
-
-    } catch (err) {
-      const errHtml = '<html><head><meta name="viewport" content="width=device-width, initial-scale=1"><style>body{margin:0;font-family:system-ui,sans-serif;background:#0a0a0a;color:#e5e7eb;display:flex;align-items:center;justify-content:center;min-height:100vh;text-align:center}</style></head><body><div>Kļūda: ' + err.toString() + '</div></body></html>';
-      return HtmlService.createHtmlOutput(errHtml);
-    }
+    const disabledHtml = `
+      <html>
+        <head>
+          <meta name="viewport" content="width=device-width, initial-scale=1">
+          <title>Rezervācijas atcelšana • AutoGlancis</title>
+          <style>
+            body { margin:0; font-family: system-ui, -apple-system, sans-serif; background:#0a0a0a; color:#e5e7eb; display:flex; align-items:center; justify-content:center; min-height:100vh; padding:20px; box-sizing:border-box; text-align:center; }
+            .card { background:#18181b; border:1px solid #27272a; border-radius:16px; padding:32px 24px; max-width:440px; width:100%; box-shadow:0 8px 30px rgba(0,0,0,0.5); }
+            .title { font-size:20px; font-weight:600; margin-bottom:12px; color:#ffffff; }
+            .desc { color:#9ca3af; font-size:14px; margin-bottom:22px; line-height:1.6; }
+            .btn { display:block; color:white; padding:12px 20px; border-radius:10px; text-decoration:none; font-size:14px; font-weight:600; margin-bottom:10px; }
+            .btn-wa { background:#16a34a; }
+            .btn-tel { background:#0284c7; }
+          </style>
+        </head>
+        <body>
+          <div class="card">
+            <div class="title">Rezervācijas maiņa vai atcelšana</div>
+            <div class="desc">Automātiskā atcelšana no e-pasta ir atslēgta. Lai mainītu vai atceltu rezervāciju, lūdzu sazinieties ar mums caur WhatsApp vai telefoniski:</div>
+            <a href="https://wa.me/37125689885" class="btn btn-wa">Rakstīt WhatsApp (+371 2568 9885)</a>
+            <a href="tel:+37125689885" class="btn btn-tel">Zvanīt: +371 2568 9885</a>
+          </div>
+        </body>
+      </html>`;
+    return HtmlService.createHtmlOutput(disabledHtml);
   }
 
   return jsonResponse({
     status: 'AutoGlancis Booking API is running',
-    instructions: 'Use action=getBusyTimes or POST a booking. For cancellation use the link from your confirmation email.'
+    instructions: 'Use action=getBusyTimes or POST a booking. Cancellations are handled via WhatsApp or phone (+371 2568 9885).'
   });
 }
 
@@ -1035,8 +838,8 @@ function getBusyTimes(startDateStr, endDateStr) {
 }
 
 /**
- * Sends confirmation email to client + copy to business
- * Includes a "Cancel appointment" link protected by a 2-step confirmation screen.
+ * Sends confirmation email to client + copy to business.
+ * Cancellations/rescheduling are handled via WhatsApp or phone (+371 2568 9885) only.
  */
 function sendBookingConfirmationEmail(data, durationHours, startTime, eventId) {
 
@@ -1058,23 +861,24 @@ function sendBookingConfirmationEmail(data, durationHours, startTime, eventId) {
 
     const subject = `Apstiprinājums: ${data.serviceName} – ${dateStr} plkst. ${data.time}`;
 
-    // Cancellation link (shown to client)
-    let cancelLinkHtml = '';
-    const baseUrl = ScriptApp.getService().getUrl();
-    if (baseUrl && data.email && eventId) {
-      const cancelUrl = baseUrl + '?action=cancelBooking&eventId=' + encodeURIComponent(eventId);
-      cancelLinkHtml = `
-        <div style="margin-top: 16px; text-align: center;">
-          <a href="${cancelUrl}" 
-             style="display:inline-block; background:#dc2626; color:white; padding:10px 18px; border-radius:6px; text-decoration:none; font-size:14px; font-weight:500;">
-            ✕ Atcelt šo rezervāciju
-          </a>
-          <div style="font-size:11px; color:#9aa0a6; margin-top:6px;">
-            Atcelšana iespējama vismaz 12 stundas iepriekš.
-          </div>
+    const contactManageHtml = `
+      <div style="margin-top: 16px; padding: 14px; background: #f8f9fa; border: 1px solid #e8eaed; border-radius: 8px; text-align: center;">
+        <div style="font-size: 13px; color: #202124; font-weight: 600; margin-bottom: 6px;">
+          Nepieciešams mainīt vai atcelt rezervāciju?
         </div>
-      `;
-    }
+        <div style="font-size: 12px; color: #5f6368; margin-bottom: 12px;">
+          Rezervācijas izmaiņas vai atcelšana iespējama tikai caur WhatsApp vai telefoniski (vismaz 12h iepriekš).
+        </div>
+        <div>
+          <a href="https://wa.me/37125689885" style="display:inline-block; background:#16a34a; color:white; padding:9px 14px; border-radius:6px; text-decoration:none; font-size:13px; font-weight:500; margin:3px;">
+            WhatsApp: +371 2568 9885
+          </a>
+          <a href="tel:+37125689885" style="display:inline-block; background:#1a73e8; color:white; padding:9px 14px; border-radius:6px; text-decoration:none; font-size:13px; font-weight:500; margin:3px;">
+            Zvanīt: +371 2568 9885
+          </a>
+        </div>
+      </div>
+    `;
 
     // ============ CLIENT EMAIL (nice design) ============
     const clientHtmlBody = `
@@ -1112,7 +916,7 @@ function sendBookingConfirmationEmail(data, durationHours, startTime, eventId) {
               <div style="font-size: 12px; color: #5f6368; margin-bottom: 4px; font-weight: 500;">Papildu piezīmes</div>
               <div style="font-size: 14px; color: #202124;">${data.notes || '—'}</div>
             </div>
-            ${cancelLinkHtml}
+            ${contactManageHtml}
             <div style="padding: 16px 0;">
               <div style="font-size: 12px; color: #5f6368; margin-bottom: 8px; font-weight: 500;">Lietotņu statuss</div>
               <div style="display:flex; align-items:center; gap:8px;">
@@ -1275,164 +1079,13 @@ function testStripeSecret() {
 }
 
 // =====================================================
-// CANCELLATION SYSTEM
+// CANCELLATION SYSTEM (DISABLED - WHATSAPP / PHONE ONLY)
 // =====================================================
 
-function getKnownBookings() {
-  const prop = PropertiesService.getScriptProperties().getProperty('KNOWN_BOOKINGS');
-  if (!prop) return {};
-  try {
-    return JSON.parse(prop);
-  } catch (e) {
-    return {};
-  }
-}
-
-function saveKnownBookings(bookings) {
-  PropertiesService.getScriptProperties().setProperty('KNOWN_BOOKINGS', JSON.stringify(bookings));
-}
-
-function pruneOldBookings(known) {
-  const now = new Date();
-  const cutoff = now.getTime() - 2 * 24 * 60 * 60 * 1000; // keep 2 days history
-  Object.keys(known).forEach(id => {
-    const b = known[id];
-    if (!b) {
-      delete known[id];
-      return;
-    }
-    try {
-      if (b.endTs && b.endTs < cutoff) {
-        delete known[id];
-        return;
-      }
-      if (b.date) {
-        const eventStart = parseDateTime(b.date, b.time || '09:00');
-        if (eventStart.getTime() < cutoff) {
-          delete known[id];
-          return;
-        }
-      }
-    } catch (e) {}
-  });
-  return known;
-}
-
+/**
+ * Legacy trigger handler kept as a safe cleanup stub so any previously installed
+ * 15-minute Apps Script trigger removes itself cleanly without sending cancellation emails.
+ */
 function checkForCancelledBookings() {
-  console.log('[CancelDetector] Starting check...');
-  let known = getKnownBookings();
-  if (Object.keys(known).length === 0) {
-    console.log('[CancelDetector] No known bookings to check.');
-    return;
-  }
-
-  known = pruneOldBookings(known);
-
-  const now = new Date();
-  const queryStart = new Date(now.getTime() - 3 * 24 * 60 * 60 * 1000); // 3 days back
-  const searchEnd = new Date(now.getTime() + 45 * 24 * 60 * 60 * 1000);
-  let currentEvents;
-  try {
-    currentEvents = CONFIG.CALENDAR.getEvents(queryStart, searchEnd);
-  } catch (e) {
-    console.error('[CancelDetector] Failed to fetch events', e);
-    return;
-  }
-
-  const currentIds = {};
-  currentEvents.forEach(ev => {
-    currentIds[ev.getId()] = true;
-  });
-
-  const cancelled = [];
-  Object.keys(known).forEach(id => {
-    if (!currentIds[id]) {
-      const booking = known[id];
-      if (!booking) {
-        delete known[id];
-        return;
-      }
-
-      const bookingEndTs = (booking.endTs && typeof booking.endTs === 'number') ? booking.endTs : 0;
-      let shouldBePast = false;
-
-      if (bookingEndTs > 0) {
-        shouldBePast = bookingEndTs < now.getTime();
-      } else if (booking.date && booking.time) {
-        try {
-          const start = parseDateTime(booking.date, booking.time || '09:00');
-          const syntheticEnd = start.getTime() + (10 * 60 * 60 * 1000);
-          shouldBePast = syntheticEnd < now.getTime();
-        } catch (e) {
-          shouldBePast = false;
-        }
-      }
-
-      if (shouldBePast) {
-        console.log('[CancelDetector] Pruning naturally completed booking (no email): ' + id);
-        delete known[id];
-        return;
-      }
-
-      console.log('[CancelDetector] Detected real early delete (owner) for event ' + id + ' for ' + booking.email);
-      cancelled.push(booking);
-      try {
-        sendCancellationEmail(booking, 'owner_deleted');
-      } catch (e) {
-        console.error('[CancelDetector] Failed to send cancel email', e);
-      }
-      delete known[id];
-    }
-  });
-
-  saveKnownBookings(known);
-  console.log('[CancelDetector] Check complete. Real owner-cancellations this run: ' + cancelled.length);
-}
-
-function sendCancellationEmail(booking, reason) {
-  if (!booking || !booking.email) return;
-
-  const subject = `Atcelšana: ${booking.serviceName || 'Rezervācija'} – ${booking.date} plkst. ${booking.time}`;
-
-  let reasonText = 'Diemžēl jūsu rezervācija tika atcelta.';
-  if (reason === 'client_cancelled') {
-    reasonText = 'Jūs veiksmīgi atcēlāt šo rezervāciju.';
-  } else {
-    reasonText = 'Diemžēl mēs bijām spiesti atcelt šo rezervāciju (dzēsts no Google Calendar).';
-  }
-
-  const htmlBody = `
-    <div style="font-family: Arial, sans-serif; max-width: 580px; margin: 0 auto; background-color: #f5f5f5; padding: 20px;">
-      <div style="background: white; border-radius: 8px; padding: 0; box-shadow: 0 1px 3px rgba(0,0,0,0.1); overflow: hidden; max-width: 540px; margin: 0 auto;">
-        <div style="background: #dc2626; padding: 20px 24px; color: white; text-align: center;">
-          <div style="font-size: 18px; font-weight: 500;">Rezervācija atcelta</div>
-        </div>
-        <div style="padding: 24px;">
-          <p style="color: #202124; font-size: 14px;">${reasonText}</p>
-          <div style="margin: 16px 0; padding: 12px; background: #fef2f2; border-radius: 6px;">
-            <strong>${booking.serviceName || ''}</strong><br>
-            ${booking.date} plkst. ${booking.time}<br>
-            ${booking.location || ''}
-          </div>
-          <p style="color: #5f6368; font-size: 13px;">Ja vēlaties, varat veikt jaunu rezervāciju mūsu mājaslapā: <a href="https://autoglancis.lv" style="color:#1a73e8;">autoglancis.lv</a></p>
-        </div>
-      </div>
-      <p style="text-align:center; font-size:12px; color:#5f6368; margin-top:16px;">AutoGlancis • Ventspils • +371 2568 9885</p>
-    </div>
-  `;
-
-  MailApp.sendEmail({
-    to: booking.email,
-    subject: subject,
-    htmlBody: htmlBody,
-    name: 'AutoGlancis'
-  });
-
-  try {
-    MailApp.sendEmail({
-      to: CONFIG.BUSINESS_EMAIL,
-      subject: `[Atcelšana] ${booking.serviceName || ''} – ${booking.name}`,
-      body: `Klienta rezervācija atcelta.\n\nKlients: ${booking.name} (${booking.email}, ${booking.phone})\nKad: ${booking.date} ${booking.time}\nIemesls: ${reason || 'manual delete'}`
-    });
-  } catch (e) {}
+  removeCancellationDetectorTriggers();
 }
