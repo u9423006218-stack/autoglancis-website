@@ -44,13 +44,21 @@
             box-shadow: 0 20px 30px -10px rgba(99, 102, 241, 0.2);
         }
         .indigo-gradient-btn {
-            background: linear-gradient(135deg, #6366f1 0%, #4338ca 100%);
+            background: linear-gradient(135deg, #4f46e5 0%, #4338ca 100%);
             box-shadow: 0 10px 20px -5px rgba(99, 102, 241, 0.4);
             transition: all 0.25s ease;
         }
         .indigo-gradient-btn:hover {
             transform: translateY(-2px);
             box-shadow: 0 15px 25px -5px rgba(99, 102, 241, 0.6);
+        }
+        a:focus-visible,
+        button:focus-visible,
+        input:focus-visible,
+        select:focus-visible,
+        textarea:focus-visible {
+            outline: 2px solid #818cf8;
+            outline-offset: 2px;
         }
     </style>
 </head>
@@ -65,7 +73,7 @@
             </a>
             <div class="text-slate-400 hidden sm:flex items-center gap-4 text-[11px]">
                 <span><i class="fa-solid fa-globe text-indigo-400 mr-1"></i> Strādājam attālināti visā Latvijā un klātienē Ventspilī</span>
-                <span><i class="fa-solid fa-bolt text-indigo-400 mr-1"></i> Izstrāde no 3–5 darba dienām</span>
+                <span><i class="fa-solid fa-bolt text-indigo-400 mr-1"></i> Izstrāde pēc individuāla grafika</span>
             </div>
         </div>
     </div>
@@ -118,7 +126,7 @@
                 </div>
                 <h1 class="text-4xl sm:text-6xl font-black tracking-tight text-white leading-[1.1] mb-6">
                     Mājaslapu izstrāde uzņēmumiem.
-                    <span class="block text-transparent bg-clip-text bg-gradient-to-r from-indigo-400 via-sky-300 to-indigo-500">
+                    <span class="block text-transparent bg-clip-text bg-gradient-to-r from-indigo-400 via-sky-300 to-indigo-400">
                         Pārdošanas rīks, nevis tikai vizītkarte.
                     </span>
                 </h1>
@@ -130,8 +138,8 @@
                 <!-- Value Highlights -->
                 <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-8">
                     <div class="bg-slate-900/80 p-3 rounded-xl border border-slate-800 text-xs">
-                        <div class="text-indigo-400 font-bold text-base mb-0.5">3–5 dienās</div>
-                        <div class="text-slate-400">Ātra palaišana</div>
+                        <div class="text-indigo-400 font-bold text-base mb-0.5">1 projekts vienlaikus</div>
+                        <div class="text-slate-400">Pilna uzmanība jūsu lapai</div>
                     </div>
                     <div class="bg-slate-900/80 p-3 rounded-xl border border-slate-800 text-xs">
                         <div class="text-indigo-400 font-bold text-base mb-0.5">100% mobilā</div>
@@ -238,7 +246,7 @@
                         </ul>
                     </div>
                     <div class="pt-4 border-t border-slate-800">
-                        <div class="text-xs text-indigo-400 font-semibold mb-3">Izstrāde: 3–5 darba dienas</div>
+                        <div class="text-xs text-indigo-400 font-semibold mb-3">Izstrāde: pēc saskaņota grafika</div>
                         <a href="#contact" class="w-full text-center block py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-semibold text-xs transition">Izvēlēties šo</a>
                     </div>
                 </div>
@@ -257,14 +265,14 @@
                         </ul>
                     </div>
                     <div class="pt-4 border-t border-slate-800">
-                        <div class="text-xs text-indigo-400 font-semibold mb-3">Izstrāde: 7–10 darba dienas</div>
+                        <div class="text-xs text-indigo-400 font-semibold mb-3">Izstrāde: pēc saskaņota grafika</div>
                         <a href="#contact" class="w-full text-center block py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-semibold text-xs transition">Izvēlēties šo</a>
                     </div>
                 </div>
 
                 <!-- Package 3 (Featured) -->
                 <div class="tech-card p-6 rounded-2xl flex flex-col justify-between ring-2 ring-indigo-500 relative">
-                    <div class="absolute -top-3 right-4 bg-indigo-500 text-white text-[10px] font-black uppercase px-2.5 py-0.5 rounded-full tracking-wider">
+                    <div class="absolute -top-3 right-4 bg-indigo-600 text-white text-[10px] font-black uppercase px-2.5 py-0.5 rounded-full tracking-wider">
                         Populārākais
                     </div>
                     <div>
@@ -279,7 +287,7 @@
                         </ul>
                     </div>
                     <div class="pt-4 border-t border-slate-800">
-                        <div class="text-xs text-indigo-400 font-semibold mb-3">Izstrāde: 10–14 darba dienas</div>
+                        <div class="text-xs text-indigo-400 font-semibold mb-3">Izstrāde: pēc saskaņota grafika</div>
                         <a href="#contact" class="w-full text-center block py-2.5 rounded-xl indigo-gradient-btn text-white font-bold text-xs transition">Pieteikt konsultāciju</a>
                     </div>
                 </div>
@@ -319,23 +327,23 @@
                 <form onsubmit="event.preventDefault(); sendWebInquiry();" class="space-y-4">
                     <div class="grid sm:grid-cols-2 gap-4">
                         <div>
-                            <label class="block text-xs text-slate-300 font-semibold mb-1">Jūsu Vārds / Uzņēmums</label>
-                            <input id="wb-name" type="text" placeholder="SIA Mans Uzņēmums / Jānis" required class="w-full bg-slate-950 border border-slate-700 rounded-xl px-4 py-2.5 text-xs text-white focus:outline-none focus:border-indigo-400">
+                            <label for="wb-name" class="block text-xs text-slate-300 font-semibold mb-1">Jūsu Vārds / Uzņēmums</label>
+                            <input id="wb-name" type="text" placeholder="SIA Mans Uzņēmums / Jānis" required class="w-full bg-slate-950 border border-slate-700 rounded-xl px-4 py-2.5 text-xs text-white focus:border-indigo-400">
                         </div>
                         <div>
-                            <label class="block text-xs text-slate-300 font-semibold mb-1">Tālruņa numurs</label>
-                            <input id="wb-phone" type="tel" placeholder="+371 20000000" required class="w-full bg-slate-950 border border-slate-700 rounded-xl px-4 py-2.5 text-xs text-white focus:outline-none focus:border-indigo-400">
+                            <label for="wb-phone" class="block text-xs text-slate-300 font-semibold mb-1">Tālruņa numurs</label>
+                            <input id="wb-phone" type="tel" placeholder="+371 20000000" required class="w-full bg-slate-950 border border-slate-700 rounded-xl px-4 py-2.5 text-xs text-white focus:border-indigo-400">
                         </div>
                     </div>
 
                     <div class="grid sm:grid-cols-2 gap-4">
                         <div>
-                            <label class="block text-xs text-slate-300 font-semibold mb-1">E-pasts</label>
-                            <input id="wb-email" type="email" placeholder="janis@uznemums.lv" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-4 py-2.5 text-xs text-white focus:outline-none focus:border-indigo-400">
+                            <label for="wb-email" class="block text-xs text-slate-300 font-semibold mb-1">E-pasts</label>
+                            <input id="wb-email" type="email" placeholder="janis@uznemums.lv" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-4 py-2.5 text-xs text-white focus:border-indigo-400">
                         </div>
                         <div>
-                            <label class="block text-xs text-slate-300 font-semibold mb-1">Vēlamais risinājums</label>
-                            <select id="wb-plan" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-4 py-2.5 text-xs text-white focus:outline-none focus:border-indigo-400">
+                            <label for="wb-plan" class="block text-xs text-slate-300 font-semibold mb-1">Vēlamais risinājums</label>
+                            <select id="wb-plan" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-4 py-2.5 text-xs text-white focus:border-indigo-400">
                                 <option value="Vizītkarte / Landing (no 250€)">Vizītkarte / Landing (no 250 €)</option>
                                 <option value="Biznesa mājaslapa (no 500€)">Biznesa mājaslapa (no 500 €)</option>
                                 <option value="Vietne ar Rezervācijām (no 900€)" selected>Vietne ar Rezervācijām (no 900 €)</option>
@@ -345,8 +353,8 @@
                     </div>
 
                     <div>
-                        <label class="block text-xs text-slate-300 font-semibold mb-1">Pastāstiet īsi par savu projektu vai ideju</label>
-                        <textarea id="wb-details" rows="3" placeholder="Ar ko nodarbojas uzņēmums, vai ir nepieciešama rezervācija, kad plānots palaist..." class="w-full bg-slate-950 border border-slate-700 rounded-xl px-4 py-2.5 text-xs text-white focus:outline-none focus:border-indigo-400"></textarea>
+                        <label for="wb-details" class="block text-xs text-slate-300 font-semibold mb-1">Pastāstiet īsi par savu projektu vai ideju</label>
+                        <textarea id="wb-details" rows="3" placeholder="Ar ko nodarbojas uzņēmums, vai ir nepieciešama rezervācija, kad plānots palaist..." class="w-full bg-slate-950 border border-slate-700 rounded-xl px-4 py-2.5 text-xs text-white focus:border-indigo-400"></textarea>
                     </div>
 
                     <button type="submit" class="w-full indigo-gradient-btn text-white font-bold py-3.5 rounded-xl text-sm flex items-center justify-center gap-2">
@@ -359,7 +367,7 @@
     </section>
 
     <!-- FOOTER -->
-    <footer class="bg-black py-8 border-t border-slate-900 text-xs text-slate-500 mt-auto">
+    <footer class="bg-black py-8 border-t border-slate-900 text-xs text-slate-400 mt-auto">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row justify-between items-center gap-4">
             <div>
                 © 2026 Ventspils Digital • Mājaslapu izstrāde uzņēmumiem.
