@@ -418,7 +418,7 @@ function doPost(e) {
         if (!(startHour === 9 && startMinute === 0)) {
           return createJsonOutputWithHeaders({ 
             success: false, 
-            error: "Šim pakalpojumam (8 stundas) ir pieejams tikai sākuma laiks 9:00." 
+            error: "Šim pakalpojumam (6–8 stundas) ir pieejams tikai sākuma laiks 9:00." 
           }, headers);
         }
       }
