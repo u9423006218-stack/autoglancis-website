@@ -28,7 +28,7 @@
  * - After step 3 (paste), you **MUST** click the Save icon (floppy disk) at the top of the editor.
  * - Then reload the entire page (F5 / Ctrl+R).
  * - Only then will all functions (including the new cancellation ones) appear in the "Select function" dropdown next to the Run ▶ button.
- * - If a function is still missing after save+reload, there is likely a red syntax error at the bottom of the editor — fix it and save again.
+ * - If a function is still missing after save+reload, there is likely a red syntax error at the bottom of the editor - fix it and save again.
  *
  * IMPORTANT NOTES:
  * - The first time someone books it may take 5-10 seconds
@@ -902,9 +902,9 @@ function sendBookingConfirmationEmail(data, durationHours, startTime, eventId) {
             <div style="padding: 16px 0; border-bottom: 1px solid #f1f3f4;">
               <div style="font-size: 12px; color: #5f6368; margin-bottom: 4px; font-weight: 500;">Kurš</div>
               <div style="font-size: 14px; color: #202124; line-height: 1.5;">
-                <strong>AutoGlancis</strong> — Organizators<br>
+                <strong>AutoGlancis</strong> - Organizators<br>
                 <span style="color:#5f6368;">autoglancis@gmail.com</span><br><br>
-                <strong>${data.name}</strong> — Klients<br>
+                <strong>${data.name}</strong> - Klients<br>
                 <span style="color:#5f6368;">${data.phone}</span>
               </div>
             </div>
@@ -914,7 +914,7 @@ function sendBookingConfirmationEmail(data, durationHours, startTime, eventId) {
             </div>
             <div style="padding: 16px 0; border-bottom: 1px solid #f1f3f4;">
               <div style="font-size: 12px; color: #5f6368; margin-bottom: 4px; font-weight: 500;">Papildu piezīmes</div>
-              <div style="font-size: 14px; color: #202124;">${data.notes || '—'}</div>
+              <div style="font-size: 14px; color: #202124;">${data.notes || '-'}</div>
             </div>
             ${contactManageHtml}
             <div style="padding: 16px 0;">
@@ -961,7 +961,7 @@ function sendBookingConfirmationEmail(data, durationHours, startTime, eventId) {
               <div style="font-size: 14px; color: #202124; line-height: 1.5;">
                 <strong>${data.name}</strong><br>
                 <span style="color:#5f6368;">${data.phone}</span><br>
-                <span style="color:#5f6368;">${data.email || '—'}</span>
+                <span style="color:#5f6368;">${data.email || '-'}</span>
               </div>
             </div>
             <div style="padding: 16px 0; border-bottom: 1px solid #f1f3f4;">
@@ -970,7 +970,7 @@ function sendBookingConfirmationEmail(data, durationHours, startTime, eventId) {
             </div>
             <div style="padding: 16px 0; border-bottom: 1px solid #f1f3f4;">
               <div style="font-size: 12px; color: #5f6368; margin-bottom: 4px; font-weight: 500;">Papildu piezīmes</div>
-              <div style="font-size: 14px; color: #202124;">${data.notes || '—'}</div>
+              <div style="font-size: 14px; color: #202124;">${data.notes || '-'}</div>
             </div>
             <div style="padding: 16px 0;">
               <div style="font-size: 12px; color: #5f6368; margin-bottom: 8px; font-weight: 500;">Lietotņu statuss</div>
